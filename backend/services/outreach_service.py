@@ -29,6 +29,8 @@ def _select_lead_ids(
     lead_ids: Optional[list[int]],
     min_tier: str,
     only_missing: bool,
+    channel: str,
+    ready_only: bool,
     limit: int,
 ) -> list[int]:
     if lead_ids:
@@ -41,6 +43,8 @@ def _select_lead_ids(
     if icp_id is not None:
         where.append("icp_id = ?")
         params.append(int(icp_id))
+    if ready_only:
+        where.append("(ready_for_outreach = 1 OR lead_status IN ('ready', 'qualified', 'scored'))")
     # tier gating: only A..min_tier
     allowed = [t for t, _ in (("A", 0), ("B", 1), ("C", 2), ("D", 3))
                if tier_meets_min(t, min_tier)]
@@ -50,8 +54,10 @@ def _select_lead_ids(
         params.extend(allowed)
     if only_missing:
         where.append(
-            "id NOT IN (SELECT lead_id FROM outreach_messages WHERE lead_id IS NOT NULL)"
+            "id NOT IN (SELECT lead_id FROM outreach_messages "
+            "WHERE lead_id IS NOT NULL AND channel = ?)"
         )
+        params.append(channel)
     sql = (
         f"SELECT id FROM lead_candidates WHERE {' AND '.join(where)} "
         f"ORDER BY COALESCE(final_score, 0) DESC, id ASC LIMIT ?"
@@ -209,12 +215,14 @@ def run_outreach_batch(
     limit: int = 200,
     dry_run: bool = False,
     channel: str = "email",
+    ready_only: bool = False,
     generator: Optional[OutreachGenerator] = None,
 ) -> dict:
     ids = _select_lead_ids(
         repos,
         project_id=project_id, icp_id=icp_id, lead_ids=lead_ids,
-        min_tier=min_tier, only_missing=only_missing, limit=limit,
+        min_tier=min_tier, only_missing=only_missing, channel=channel,
+        ready_only=ready_only, limit=limit,
     )
     g = generator or get_default_outreach_generator()
     generated: list[dict] = []
@@ -231,9 +239,15 @@ def run_outreach_batch(
         if not tier_meets_min(lead.get("priority_tier"), min_tier):
             skipped_below_tier += 1
             continue
-        if only_missing and repos.outreach_messages.latest_for_lead(lid):
-            skipped_existing += 1
-            continue
+        if only_missing:
+            existing = repos.outreach_messages.storage.fetchall(
+                "SELECT id FROM outreach_messages WHERE lead_id = ? AND channel = ? "
+                "ORDER BY generated_at DESC, id DESC LIMIT 1",
+                (int(lid), channel),
+            )
+            if existing:
+                skipped_existing += 1
+                continue
         res = generate_outreach_for(
             repos, lid, generator=g, channel=channel, dry_run=dry_run,
         )

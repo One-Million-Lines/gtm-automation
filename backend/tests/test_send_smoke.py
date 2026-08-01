@@ -11,6 +11,12 @@ from services.email_sender import (
     FakeEmailSender, LLMRewriteOnSendSender, SEND_STATUSES,
     get_default_email_sender, send_email, set_default_email_sender,
 )
+from services.linkedin_sender import (
+    FakeLinkedInSender, get_default_linkedin_sender, send_linkedin,
+    set_default_linkedin_sender,
+)
+from services.outreach_automation_service import automate_outreach
+from services.outreach_generator import FakeOutreachGenerator, set_default_outreach_generator
 from services.send_service import (
     DEFAULT_MAX_PER_DAY, _select_sendable_message_ids, run_send_batch,
     send_for_message,
@@ -46,6 +52,32 @@ def main() -> int:
     assertion(rb["status"] == "bounced" and not rb["ok"], "bounce status", failures)
 
     # ------------------------------------------------------------------
+    print("\n[FakeLinkedInSender determinism]")
+    fake_li = FakeLinkedInSender()
+    li1 = fake_li.send(
+        to_profile_url="https://www.linkedin.com/in/alex-smoke",
+        message="Hi Alex",
+        outreach_message_id=42,
+    )
+    li2 = fake_li.send(
+        to_profile_url="https://www.linkedin.com/in/alex-smoke",
+        message="Hi again",
+        outreach_message_id=42,
+    )
+    assertion(li1["message_id_external"] == "fake-linkedin-42-1", "first linkedin id", failures)
+    assertion(li2["message_id_external"] == "fake-linkedin-42-2", "second linkedin id", failures)
+    assertion(li1["ok"] and li1["status"] == "sent", "fake linkedin sends ok", failures)
+    set_default_linkedin_sender(FakeLinkedInSender())
+    lic = send_linkedin(
+        to_profile_url="https://www.linkedin.com/in/default-smoke",
+        message="Hi",
+        outreach_message_id=7,
+    )
+    assertion(lic["ok"] and lic["provider"] == "fake_linkedin", "send_linkedin default fake", failures)
+    set_default_linkedin_sender(None)
+    assertion(get_default_linkedin_sender().name == "fake_linkedin", "reset to FakeLinkedInSender", failures)
+
+    # ------------------------------------------------------------------
     print("\n[send_email convenience + default registry]")
     set_default_email_sender(FakeEmailSender())
     rc = send_email(to="x@y.com", subject="s", body="b", outreach_message_id=7)
@@ -74,7 +106,9 @@ def main() -> int:
     })
     ct = repos.contacts.create({
         "company_id": co, "first_name": "Alex", "last_name": "X", "full_name": "Alex X",
-        "job_title": "CTO", "email": "alex@acmeco15.example", "status": "new",
+        "job_title": "CTO", "email": "alex@acmeco15.example",
+        "linkedin_url": "https://www.linkedin.com/in/alex-acmeco15",
+        "status": "new",
     })
     lead = repos.lead_candidates.create({
         "project_id": pid, "icp_id": icp_id,
@@ -102,6 +136,13 @@ def main() -> int:
         "status": "approved",
         "approved_at": "2025-01-01T00:00:00",
     })
+    approved_linkedin = repos.outreach_messages.create({
+        "lead_id": lead, "channel": "linkedin",
+        "subject": "",
+        "body": "Hi Alex — saw AcmeCo hiring. Worth a quick chat?",
+        "status": "approved",
+        "approved_at": "2025-01-01T00:00:00",
+    })
 
     # ------------------------------------------------------------------
     print("\n[_select_sendable_message_ids]")
@@ -125,6 +166,14 @@ def main() -> int:
     msg_after = repos.outreach_messages.get(approved_msg)
     assertion((msg_after.get("status") or "").lower() == "sent",
               f"msg.status -> sent (got {msg_after.get('status')})", failures)
+
+    # ------------------------------------------------------------------
+    print("\n[send_for_message: linkedin -> sent + fake linkedin provider]")
+    set_default_linkedin_sender(FakeLinkedInSender())
+    lr = send_for_message(repos, approved_linkedin)
+    assertion(lr["ok"] and lr["status"] == "sent" and lr["channel"] == "linkedin",
+              f"linkedin sent ({lr})", failures)
+    assertion(lr["provider"] == "fake_linkedin", f"provider fake_linkedin ({lr})", failures)
 
     # ------------------------------------------------------------------
     print("\n[count_sent_today]")
@@ -205,6 +254,41 @@ def main() -> int:
     assertion(r.status_code == 404, f"404 missing message ({r.status_code})", failures)
 
     # ------------------------------------------------------------------
+    print("\n[automation service: email + linkedin]")
+    set_default_outreach_generator(FakeOutreachGenerator())
+    set_default_email_sender(FakeEmailSender())
+    set_default_linkedin_sender(FakeLinkedInSender())
+    auto_co = repos.companies.create({
+        "name": "AutoCo", "domain": "autoco15.example", "industry": "saas",
+        "status": "discovered",
+    })
+    auto_ct = repos.contacts.create({
+        "company_id": auto_co, "first_name": "Riley", "full_name": "Riley Auto",
+        "job_title": "VP Sales", "email": "riley@autoco15.example",
+        "linkedin_url": "https://www.linkedin.com/in/riley-auto",
+        "status": "new",
+    })
+    auto_lead = repos.lead_candidates.create({
+        "project_id": pid, "icp_id": icp_id,
+        "company_id": auto_co, "contact_id": auto_ct, "lead_status": "ready",
+        "ready_for_outreach": 1, "priority_tier": "A", "final_score": 0.99,
+    })
+    auto = automate_outreach(
+        repos, project_id=pid, channels=["email", "linkedin"], limit=10, min_tier="B",
+    )
+    assertion(auto["summary"]["generated"] >= 2, f"automation generated ({auto['summary']})", failures)
+    assertion(auto["per_channel"]["email"]["send"]["status_counts"].get("sent", 0) >= 1,
+              "automation sent email", failures)
+    assertion(auto["per_channel"]["linkedin"]["send"]["status_counts"].get("sent", 0) >= 1,
+              "automation sent linkedin", failures)
+    rows = repos.outreach_messages.storage.fetchall(
+        "SELECT channel, status FROM outreach_messages WHERE lead_id = ? ORDER BY id",
+        (auto_lead,),
+    )
+    assertion({r["channel"] for r in rows} >= {"email", "linkedin"},
+              f"automation rows both channels ({rows})", failures)
+
+    # ------------------------------------------------------------------
     print("\n[pipeline run_type=send_queue]")
     # Create another approved message so the pipeline has something to send.
     extra_approved = repos.outreach_messages.create({
@@ -225,6 +309,8 @@ def main() -> int:
 
     # ------------------------------------------------------------------
     set_default_email_sender(None)
+    set_default_linkedin_sender(None)
+    set_default_outreach_generator(None)
 
     print("\n========")
     if failures:

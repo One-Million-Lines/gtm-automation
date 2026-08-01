@@ -21,6 +21,8 @@ from services.outreach_generator import (
 from services.outreach_service import (
     approve_message, edit_message, generate_outreach_for, run_outreach_batch,
 )
+from services.outreach_automation_service import automate_outreach
+from services.send_service import DEFAULT_MAX_PER_DAY
 
 router = APIRouter(tags=["outreach"])
 
@@ -100,6 +102,29 @@ def run_outreach_route(body: dict[str, Any] | None = None) -> dict:
         channel=channel,
         dry_run=dry_run,
     )
+
+
+@router.post("/projects/{project_id}/outreach/automate")
+def automate_outreach_route(project_id: int, body: dict[str, Any] | None = None) -> dict:
+    body = body or {}
+    if not repos.projects.get(int(project_id)):
+        raise HTTPException(status_code=404, detail="project not found")
+
+    channels = body.get("channels") or ["email", "linkedin"]
+    if not isinstance(channels, list):
+        raise HTTPException(status_code=400, detail="channels must be a list")
+    try:
+        return automate_outreach(
+            repos,
+            project_id=int(project_id),
+            channels=[str(c) for c in channels],
+            limit=int(body.get("limit") or 100),
+            dry_run=bool(body.get("dry_run")),
+            min_tier=_coerce_min_tier(body.get("min_tier")),
+            max_per_day=int(body.get("max_per_day") or DEFAULT_MAX_PER_DAY),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/leads/{lead_id}/outreach")

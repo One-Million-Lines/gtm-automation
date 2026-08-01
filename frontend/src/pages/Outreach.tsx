@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Send, Sparkles } from "lucide-react";
+import { Rocket, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,6 +26,8 @@ export default function OutreachPage() {
   const [sortKey, setSortKey] = useState<SortKey>("generated_at");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [selectedLeadId, setSelectedLeadId] = useState<number | null>(null);
+  const [automationChannels, setAutomationChannels] = useState<string[]>(["email", "linkedin"]);
+  const [automationSummary, setAutomationSummary] = useState<Record<string, number> | null>(null);
 
   const statusParam = status === "all" ? undefined : status;
   const tierParam = minTier === "all" ? undefined : minTier;
@@ -59,6 +61,36 @@ export default function OutreachPage() {
     },
     onError: (e: unknown) => toast.error((e as Error)?.message ?? "batch failed"),
   });
+
+  const automate = useMutation({
+    mutationFn: () =>
+      outreachApi.automate(projectId!, {
+        channels: automationChannels,
+        min_tier: (tierParam ?? "B") as PriorityTier,
+        limit: 100,
+        max_per_day: 50,
+      }),
+    onSuccess: (res) => {
+      setAutomationSummary(res.summary);
+      toast.success(
+        `Automation: generated ${res.summary.generated ?? 0} · sent ${res.summary.sent ?? 0} · failed ${res.summary.failed ?? 0}`,
+      );
+      qc.invalidateQueries({ queryKey: ["outreach-list"] });
+      qc.invalidateQueries({ queryKey: ["sends-list"] });
+      qc.invalidateQueries({ queryKey: ["sends-quota"] });
+    },
+    onError: (e: unknown) => toast.error((e as Error)?.message ?? "automation failed"),
+  });
+
+  function toggleAutomationChannel(channel: string) {
+    setAutomationChannels((current) => {
+      if (current.includes(channel)) {
+        const next = current.filter((c) => c !== channel);
+        return next.length ? next : current;
+      }
+      return [...current, channel];
+    });
+  }
 
   const rows = useMemo(() => {
     const data = q.data?.data ?? [];
@@ -95,6 +127,42 @@ export default function OutreachPage() {
           Generate-all (only missing)
         </Button>
       </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center justify-between text-base">
+            <span>Outreach automation</span>
+            {automationSummary ? (
+              <span className="text-muted-foreground font-mono text-xs">
+                generated {automationSummary.generated ?? 0} · sent {automationSummary.sent ?? 0}
+              </span>
+            ) : null}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          {["email", "linkedin"].map((channel) => (
+            <button
+              key={channel}
+              onClick={() => toggleAutomationChannel(channel)}
+              className={`rounded border px-2 py-1 text-xs ${
+                automationChannels.includes(channel)
+                  ? "border-emerald-400 text-emerald-200"
+                  : "border-border/40 text-muted-foreground"
+              }`}
+            >
+              {channel}
+            </button>
+          ))}
+          <Button
+            size="sm"
+            onClick={() => automate.mutate()}
+            disabled={projectId == null || automate.isPending || automationChannels.length === 0}
+          >
+            <Rocket className={`mr-2 h-4 w-4 ${automate.isPending ? "animate-pulse" : ""}`} />
+            Generate + send
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="pb-2">
@@ -169,6 +237,7 @@ export default function OutreachPage() {
                     <button onClick={() => toggleSort("company_name")} className="text-xs uppercase">Company</button>
                   </TableHead>
                   <TableHead>Contact</TableHead>
+                  <TableHead>Channel</TableHead>
                   <TableHead>Subject</TableHead>
                   <TableHead>
                     <button onClick={() => toggleSort("status")} className="text-xs uppercase">Status</button>
@@ -199,6 +268,7 @@ export default function OutreachPage() {
                         <span className="text-muted-foreground text-[10px]">{r.contact_title ?? ""}</span>
                       </div>
                     </TableCell>
+                    <TableCell className="font-mono text-[10px] uppercase">{r.channel}</TableCell>
                     <TableCell className="max-w-[260px] truncate text-xs">
                       {r.subject ?? "—"}
                     </TableCell>

@@ -15,6 +15,7 @@ from typing import Any, Optional
 from services.email_sender import (
     EmailSender, SEND_STATUSES, get_default_email_sender,
 )
+from services.linkedin_sender import LinkedInSender, get_default_linkedin_sender
 
 DEFAULT_MAX_PER_DAY = 50
 
@@ -69,6 +70,7 @@ def _select_sendable_message_ids(
 def send_for_message(
     repos, message_id: int, *,
     sender: Optional[EmailSender] = None,
+    linkedin_sender: Optional[LinkedInSender] = None,
     dry_run: bool = False,
     max_per_day: Optional[int] = None,
     enforce_quota: bool = True,
@@ -89,9 +91,17 @@ def send_for_message(
         return {"message_id": int(message_id), "ok": False, "error": "lead_not_found"}
     project_id = int(lead["project_id"])
     contact = repos.contacts.get(int(lead["contact_id"])) if lead.get("contact_id") else None
-    to_addr = (contact or {}).get("email") or ""
-    if not to_addr:
-        return {"message_id": int(message_id), "ok": False, "error": "missing_recipient_email"}
+    channel = (msg.get("channel") or "email").lower()
+    if channel not in ("email", "linkedin"):
+        return {"message_id": int(message_id), "ok": False, "error": f"unknown_channel:{channel}"}
+    if channel == "linkedin":
+        recipient = (contact or {}).get("linkedin_url") or ""
+        missing_error = "missing_recipient_linkedin"
+    else:
+        recipient = (contact or {}).get("email") or ""
+        missing_error = "missing_recipient_email"
+    if not recipient:
+        return {"message_id": int(message_id), "ok": False, "error": missing_error, "channel": channel}
 
     if enforce_quota and max_per_day is not None:
         sent_today = repos.outreach_sends.count_sent_today(project_id)
@@ -104,24 +114,32 @@ def send_for_message(
                 "max_per_day": int(max_per_day),
             }
 
-    s = sender or get_default_email_sender()
+    s = (linkedin_sender or get_default_linkedin_sender()) if channel == "linkedin" else (sender or get_default_email_sender())
     if dry_run:
         return {
             "message_id": int(message_id),
             "ok": True,
             "dry_run": True,
-            "to": to_addr,
+            "channel": channel,
+            "to": recipient,
             "provider": getattr(s, "name", "unknown"),
         }
 
     attempted_at = _now_iso()
-    result = s.send(
-        to=to_addr,
-        subject=msg.get("subject") or "",
-        body=msg.get("body") or "",
-        body_html=msg.get("body_html"),
-        outreach_message_id=int(message_id),
-    )
+    if channel == "linkedin":
+        result = s.send(
+            to_profile_url=recipient,
+            message=msg.get("body") or "",
+            outreach_message_id=int(message_id),
+        )
+    else:
+        result = s.send(
+            to=recipient,
+            subject=msg.get("subject") or "",
+            body=msg.get("body") or "",
+            body_html=msg.get("body_html"),
+            outreach_message_id=int(message_id),
+        )
     status = (result.get("status") or ("sent" if result.get("ok") else "failed")).lower()
     if status not in SEND_STATUSES:
         status = "failed"
@@ -154,7 +172,8 @@ def send_for_message(
         "attempted_at": attempted_at,
         "sent_at": row["sent_at"],
         "error": result.get("error"),
-        "to": to_addr,
+        "channel": channel,
+        "to": recipient,
     }
 
 
@@ -170,6 +189,7 @@ def run_send_batch(
     dry_run: bool = False,
     limit: int = 200,
     sender: Optional[EmailSender] = None,
+    linkedin_sender: Optional[LinkedInSender] = None,
 ) -> dict:
     sent_today = (
         repos.outreach_sends.count_sent_today(int(project_id))
@@ -186,7 +206,8 @@ def run_send_batch(
         exclude_already_sent=True,
     )
 
-    s = sender or get_default_email_sender()
+    email_s = sender or get_default_email_sender()
+    linkedin_s = linkedin_sender or get_default_linkedin_sender()
     items: list[dict] = []
     sent = 0
     failed = 0
@@ -201,7 +222,8 @@ def run_send_batch(
             continue
         res = send_for_message(
             repos, mid,
-            sender=s,
+            sender=email_s,
+            linkedin_sender=linkedin_s,
             dry_run=dry_run,
             max_per_day=None,  # quota tracked at batch level
             enforce_quota=False,

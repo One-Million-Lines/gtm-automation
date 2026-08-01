@@ -43,6 +43,25 @@ def make_json_serializable(obj: Any) -> Any:
     return obj
 
 
+def make_dict_json_serializable(obj: Any) -> Any:
+    """Backward-compatible alias expected by vtlogger."""
+    return make_json_serializable(obj)
+
+
+def decode_bytes_value(value: Any) -> Any:
+    """Decode bytes recursively for backward-compatible logging helpers."""
+    if isinstance(value, bytes):
+        try:
+            return value.decode("utf-8")
+        except Exception:
+            return value.hex()
+    if isinstance(value, dict):
+        return {decode_bytes_value(k): decode_bytes_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [decode_bytes_value(v) for v in value]
+    return value
+
+
 def dict_chain_access(data: Any, *keys: str) -> Any:
     for k in keys:
         if not isinstance(data, dict) or k not in data:

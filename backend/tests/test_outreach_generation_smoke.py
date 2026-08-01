@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from api_shared import pipeline_runner, repos
 from services.outreach_generator import (
-    FakeOutreachGenerator, OUTREACH_STATUSES, _render_prompt,
+    FakeOutreachGenerator, OUTREACH_CHANNELS, OUTREACH_STATUSES, _render_prompt,
     _top_signal_contributions, set_default_outreach_generator, tier_meets_min,
 )
 from services.outreach_service import (
@@ -205,6 +205,15 @@ def main() -> int:
     assertion("draft" in OUTREACH_STATUSES and "approved" in OUTREACH_STATUSES
               and "sent" in OUTREACH_STATUSES, "statuses present", failures)
     assertion("rejected" not in OUTREACH_STATUSES, "rejected not in taxonomy", failures)
+    assertion("linkedin" in OUTREACH_CHANNELS, "linkedin channel present", failures)
+
+    # ------------------------------------------------------------------
+    print("\n[LinkedIn generation]")
+    linked = generate_outreach_for(repos, lead_a, channel="linkedin", dry_run=True)
+    assertion(linked["ok"], f"linkedin ok ({linked})", failures)
+    assertion(linked["subject"] == "", "linkedin has no subject", failures)
+    assertion(len(linked["body"]) <= 300, f"linkedin <=300 chars ({len(linked['body'])})", failures)
+    assertion(linked["context"]["channel"] == "linkedin", "context.channel=linkedin", failures)
 
     # ------------------------------------------------------------------
     print("\n[pipeline run_type=outreach_generation]")

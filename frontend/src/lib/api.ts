@@ -1018,6 +1018,28 @@ export type OutreachBatchResult = {
   items: OutreachBatchItem[];
 };
 
+export type OutreachAutomationResult = {
+  project_id: number;
+  channels: string[];
+  limit: number;
+  min_tier: PriorityTier;
+  max_per_day: number;
+  dry_run: boolean;
+  summary: Record<string, number>;
+  per_channel: Record<
+    string,
+    {
+      generation: OutreachBatchResult;
+      approved: number;
+      send: {
+        attempted: number;
+        status_counts: Record<string, number>;
+        items: Array<Record<string, unknown>>;
+      };
+    }
+  >;
+};
+
 export const outreachApi = {
   generate: (leadId: number, body?: { dry_run?: boolean; channel?: string }) =>
     api.post<OutreachGenerateResult>(`/leads/${leadId}/outreach/generate`, body ?? {}).then((r) => r.data),
@@ -1031,6 +1053,16 @@ export const outreachApi = {
     min_tier?: PriorityTier;
     channel?: string;
   }) => api.post<OutreachBatchResult>("/outreach/run", opts).then((r) => r.data),
+  automate: (projectId: number, opts: {
+    channels?: string[];
+    limit?: number;
+    min_tier?: PriorityTier;
+    dry_run?: boolean;
+    max_per_day?: number;
+  }) =>
+    api
+      .post<OutreachAutomationResult>(`/projects/${projectId}/outreach/automate`, opts)
+      .then((r) => r.data),
   getForLead: (leadId: number, limit = 20) =>
     api.get<OutreachLeadHistory>(`/leads/${leadId}/outreach`, { params: { limit } }).then((r) => r.data),
   list: (opts: {

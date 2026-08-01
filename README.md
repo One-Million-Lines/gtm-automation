@@ -18,7 +18,7 @@ GTM work often spans too many disconnected tools: spreadsheets for ICPs, separat
 - Pipeline runs and dashboard views
 - Lead inbox and reasoning views
 - Optional LLM reply drafter and classifier with fallback behavior
-- Configurable email sending via fake, SMTP, SendGrid, or Postmark providers
+- Configurable email and LinkedIn outreach sending with keyless fake defaults
 - Structured logging, rate limiting, and optional Sentry integration
 - Docker Compose, nginx, and systemd deployment scaffolding in `_ops/`
 
@@ -40,7 +40,7 @@ GTM work often spans too many disconnected tools: spreadsheets for ICPs, separat
 - FastAPI
 - SQLite
 - LiteLLM
-- SMTP / SendGrid / Postmark integrations
+- SMTP / SendGrid / Postmark / Unipile LinkedIn integrations
 - Docker Compose
 
 ## Project structure
@@ -123,6 +123,7 @@ JWT_EXPIRES_HOURS=24
 ALLOW_REGISTRATION=true
 RATE_LIMIT_PER_MINUTE=120
 EMAIL_PROVIDER=fake
+LINKEDIN_PROVIDER=fake
 OPENAI_APIKEY=
 ANTHROPIC_API_KEY=
 GOOGLE_GENAI_APIKEY=
@@ -137,6 +138,8 @@ SMTP_PASS=
 SMTP_FROM=
 SENDGRID_API_KEY=
 POSTMARK_SERVER_TOKEN=
+LINKEDIN_UNIPILE_API_KEY=
+LINKEDIN_UNIPILE_ACCOUNT_ID=
 SENTRY_DSN=
 ```
 
@@ -148,7 +151,14 @@ Use `backend/.env.example` for the full documented set of backend options.
 2. Register the first user and create a project.
 3. Work through the GTM flow across ICPs, companies, contacts, signals, leads, outreach, sends, and replies.
 4. Use pipeline runs and feedback/tuning pages to review results.
-5. Enable LLM and email-provider settings only when you want live drafting or message delivery.
+5. Use Outreach automation to generate and send email + LinkedIn messages for ready leads. By default it uses fake email and fake LinkedIn senders, so end-to-end automation runs without external credentials.
+6. Set `EMAIL_PROVIDER=smtp|sendgrid|postmark` or `LINKEDIN_PROVIDER=unipile` with the matching provider keys when you want live delivery.
+
+### Outreach automation and provider swapping
+
+`POST /projects/{project_id}/outreach/automate` accepts `channels` such as `["email","linkedin"]`, `limit`, `min_tier`, `max_per_day`, and `dry_run`. The service selects ready leads, generates channel-specific copy, approves those automation-generated drafts, sends each message through the correct provider, and returns per-channel status counts.
+
+Email uses `EMAIL_PROVIDER=fake|smtp|sendgrid|postmark`. LinkedIn uses `LINKEDIN_PROVIDER=fake|unipile`; Unipile is gated by `LINKEDIN_UNIPILE_API_KEY`, `LINKEDIN_UNIPILE_ACCOUNT_ID`, and optional `LINKEDIN_UNIPILE_BASE_URL`.
 
 ## Development
 

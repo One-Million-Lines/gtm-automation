@@ -1,4 +1,4 @@
-"""Startup wiring — install LLM + email defaults based on env.
+"""Startup wiring — install LLM + sender defaults based on env.
 
 Called from main.py at app startup. Idempotent.
 """
@@ -10,7 +10,7 @@ from api_shared import vtlog
 
 
 def install_defaults() -> dict:
-    """Wire default reply drafter + email sender from env. Returns summary."""
+    """Wire default reply drafter + senders from env. Returns summary."""
     summary: dict = {}
 
     # ── Reply drafter ────────────────────────────────────────────────────────
@@ -52,6 +52,19 @@ def install_defaults() -> dict:
     except Exception as exc:
         vtlog.error("install_email_sender_failed", exc=str(exc))
         summary["email_sender"] = f"failed: {exc}"
+
+    # ── LinkedIn sender ─────────────────────────────────────────────────────
+    try:
+        from services.linkedin_sender import (
+            build_linkedin_sender_from_env,
+            set_default_linkedin_sender,
+        )
+        linkedin_sender = build_linkedin_sender_from_env()
+        set_default_linkedin_sender(linkedin_sender)
+        summary["linkedin_sender"] = linkedin_sender.name
+    except Exception as exc:
+        vtlog.error("install_linkedin_sender_failed", exc=str(exc))
+        summary["linkedin_sender"] = f"failed: {exc}"
 
     vtlog.info("startup_defaults_installed", **summary)
     return summary

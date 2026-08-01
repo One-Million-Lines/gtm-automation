@@ -21,7 +21,7 @@ from typing import Any, Optional, Protocol
 # --- Status taxonomy --------------------------------------------------------
 
 OUTREACH_STATUSES = ("draft", "approved", "sent")
-OUTREACH_CHANNELS = ("email",)
+OUTREACH_CHANNELS = ("email", "linkedin")
 PRIORITY_TIER_ORDER = {"A": 0, "B": 1, "C": 2, "D": 3}
 
 
@@ -136,6 +136,19 @@ def _render_prompt(
 
     matched_blob = ", ".join(matched_criteria) if matched_criteria else "(no fit criteria)"
 
+    if channel == "linkedin":
+        constraints = (
+            "Constraints: LinkedIn DM/connection note, <=300 characters, no subject line, "
+            "plain prose, one specific reference to a signal, end with a low-friction question. "
+            'Return JSON: {"subject": "", "body": str, "body_html": null}.'
+        )
+    else:
+        constraints = (
+            "Constraints: <=120 words, plain prose, one specific reference to a signal, "
+            "end with a single low-friction question. Return JSON: "
+            '{"subject": str, "body": str, "body_html": str|null}.'
+        )
+
     prompt = (
         f"You are writing a {channel} cold outreach to {contact_name} ({job_title}) at "
         f"{company_name} (industry: {industry}).\n"
@@ -144,9 +157,7 @@ def _render_prompt(
         f"ICP pain points: {pains_blob}\n"
         f"Lead fit criteria matched: {matched_blob}\n"
         f"Top recent signals about this account:\n{sig_blob}\n"
-        f"Constraints: <=120 words, plain prose, one specific reference to a signal, "
-        f"end with a single low-friction question. Return JSON: "
-        f'{{"subject": str, "body": str, "body_html": str|null}}.'
+        f"{constraints}"
     )
     return prompt
 
@@ -224,12 +235,18 @@ class LLMOutreachGenerator:
         if self.llm is None:
             # No LLM client wired — degrade to a deterministic stub so persistence
             # still has something usable, but flag the model as 'llm_unavailable'.
-            stub_subject = (
+            stub_subject = "" if channel == "linkedin" else (
                 f"Quick thought for {_norm((contact or {}).get('first_name')) or _norm(company.get('name')) or 'you'}"
+            )
+            stub_body = (
+                f"Hi {_norm((contact or {}).get('first_name')) or 'there'} — noticed your team at "
+                f"{_norm(company.get('name')) or 'your company'}. Could a short note on improving outbound be useful?"
+                if channel == "linkedin"
+                else f"Hi {_norm((contact or {}).get('first_name')) or 'there'},\n\nLLM is not configured.\n\n— Outreach stub"
             )
             return OutreachResult(
                 subject=stub_subject,
-                body=f"Hi {_norm((contact or {}).get('first_name')) or 'there'},\n\nLLM is not configured.\n\n— Outreach stub",
+                body=stub_body[:300] if channel == "linkedin" else stub_body,
                 body_html=None,
                 model="llm_unavailable",
                 prompt=prompt,
@@ -258,9 +275,10 @@ class LLMOutreachGenerator:
             )
         payload = payload or {}
         prompt_t, completion_t = _token_counts(usage)
+        body = str(payload.get("body") or "")
         return OutreachResult(
-            subject=str(payload.get("subject") or "Quick thought"),
-            body=str(payload.get("body") or ""),
+            subject="" if channel == "linkedin" else str(payload.get("subject") or "Quick thought"),
+            body=body[:300] if channel == "linkedin" else body,
             body_html=payload.get("body_html") or None,
             model=self.model,
             prompt=prompt,
@@ -299,14 +317,23 @@ class FakeOutreachGenerator:
         company_name = _norm(company.get("name")) or _norm(company.get("domain")) or "your team"
         value_prop = _norm(icp.get("value_proposition")) or "help teams move faster"
         sig_phrase = _signal_phrase(signals_top[0]["signal_type"]) if signals_top else "I came across your company"
-        subject = self.fixed_subject or f"{value_prop[:60]} — quick thought for {company_name}"
-        body = self.fixed_body or (
-            f"Hi {first_name},\n\n"
-            f"{sig_phrase} at {company_name}. "
-            f"Many {_norm(company.get('industry')) or 'similar'} teams use us to {value_prop.lower()}. "
-            f"Worth a 15-min chat next week?\n\n"
-            f"— Outreach"
-        )
+        if channel == "linkedin":
+            subject = ""
+            body = self.fixed_body or (
+                f"Hi {first_name} — {sig_phrase.lower()} at {company_name}. "
+                f"We help {_norm(company.get('industry')) or 'similar'} teams {value_prop.lower()}. "
+                f"Worth a quick chat?"
+            )
+            body = body[:300]
+        else:
+            subject = self.fixed_subject or f"{value_prop[:60]} — quick thought for {company_name}"
+            body = self.fixed_body or (
+                f"Hi {first_name},\n\n"
+                f"{sig_phrase} at {company_name}. "
+                f"Many {_norm(company.get('industry')) or 'similar'} teams use us to {value_prop.lower()}. "
+                f"Worth a 15-min chat next week?\n\n"
+                f"— Outreach"
+            )
         return OutreachResult(
             subject=subject,
             body=body,

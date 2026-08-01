@@ -1,16 +1,16 @@
 [
   {
     "lead": {
-      "id": 1,
+      "id": 32,
       "priority_tier": "A",
       "final_score": 0.95,
       "lead_status": "qualified",
-      "icp_id": 1,
-      "company_id": 1,
-      "contact_id": 1
+      "icp_id": 5,
+      "company_id": 11,
+      "contact_id": 29
     },
     "company": {
-      "id": 1,
+      "id": 11,
       "name": "Acme19",
       "domain": "acme19.example",
       "industry": "saas",
@@ -18,7 +18,7 @@
       "employee_count": 90
     },
     "contact": {
-      "id": 1,
+      "id": 29,
       "first_name": "Alex",
       "last_name": "Doe",
       "full_name": "Alex Doe",
@@ -27,24 +27,24 @@
       "linkedin_url": null
     },
     "icp": {
-      "id": 1,
+      "id": 5,
       "name": "ICP-A"
     },
     "outreach_message": {
-      "id": 1,
+      "id": 21,
       "status": "approved",
       "subject": "Hello Alex",
       "body": "Body for Alex. w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w w",
-      "variant_id": 2,
+      "variant_id": 6,
       "variant_name": "challenger",
-      "generated_at": "2026-04-29 10:52:37",
+      "generated_at": "2026-07-31 22:18:49",
       "approved_at": "2026-01-01T00:00:00",
       "sent_at": null
     },
     "winning_variant": {
-      "id": 2,
+      "id": 6,
       "name": "challenger",
-      "experiment_id": 1,
+      "experiment_id": 3,
       "experiment_name": "Exp1",
       "is_control": 0
     },
@@ -52,16 +52,16 @@
   },
   {
     "lead": {
-      "id": 3,
+      "id": 34,
       "priority_tier": "A",
       "final_score": 0.91,
       "lead_status": "qualified",
-      "icp_id": 1,
-      "company_id": 1,
-      "contact_id": 3
+      "icp_id": 5,
+      "company_id": 11,
+      "contact_id": 31
     },
     "company": {
-      "id": 1,
+      "id": 11,
       "name": "Acme19",
       "domain": "acme19.example",
       "industry": "saas",
@@ -69,7 +69,7 @@
       "employee_count": 90
     },
     "contact": {
-      "id": 3,
+      "id": 31,
       "first_name": "Cleo",
       "last_name": "Lin",
       "full_name": "Cleo Lin",
@@ -78,7 +78,7 @@
       "linkedin_url": null
     },
     "icp": {
-      "id": 1,
+      "id": 5,
       "name": "ICP-A"
     },
     "outreach_message": null,

@@ -22,6 +22,30 @@ from db.sqlite_storage import SQLiteStorage
 vtlog = initLog("setup_database")
 
 
+def apply_migrations(storage: SQLiteStorage, migrations_dir: Path | None = None) -> None:
+    """Compatibility shim for older smoke tests.
+
+    The current app uses a consolidated schema, so there are no incremental
+    migration files to apply after db/schema.sql.
+    """
+    return None
+
+
+def apply_schema(storage: SQLiteStorage, schema_file: Path) -> None:
+    """Apply consolidated schema idempotently to new or existing SQLite DBs."""
+    sql = "\n".join(
+        line for line in schema_file.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("--")
+    )
+    for statement in [s.strip() for s in sql.split(";") if s.strip()]:
+        try:
+            storage.execute(statement)
+        except Exception as exc:
+            if "duplicate column name" in str(exc).lower():
+                continue
+            raise
+
+
 def main() -> None:
     config = env_config(f"{ROOT_DIR}/.env")
     configuration = parse_config("all.ini", config)
@@ -33,7 +57,7 @@ def main() -> None:
     storage = SQLiteStorage(db_path)
 
     schema_file = Path(ROOT_DIR) / "db" / "schema.sql"
-    storage.run_script_file(str(schema_file))
+    apply_schema(storage, schema_file)
     vtlog.info("schema_applied", file=str(schema_file))
 
     version = storage.get_one("schema_meta", {"key": "version"})
