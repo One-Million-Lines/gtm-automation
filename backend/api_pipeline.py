@@ -1,11 +1,12 @@
 """Pipeline run endpoints."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from typing import Optional
 
 from api_shared import pipeline_runner, repos
+from auth import require_not_demo
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
 
@@ -18,7 +19,7 @@ class RunCreate(BaseModel):
     dry_run: bool = False
 
 
-@router.post("/runs")
+@router.post("/runs", dependencies=[Depends(require_not_demo)])
 def create_run(body: RunCreate) -> dict:
     if not repos.projects.get(body.project_id):
         raise HTTPException(status_code=404, detail="project not found")

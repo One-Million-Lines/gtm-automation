@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.email_sender import SEND_STATUSES
 from services.send_service import (
     DEFAULT_MAX_PER_DAY, run_send_batch, send_for_message,
@@ -39,7 +40,7 @@ def _project_for_message(message_id: int) -> int | None:
     return int(lead["project_id"]) if lead else None
 
 
-@router.post("/outreach/{message_id}/send")
+@router.post("/outreach/{message_id}/send", dependencies=[Depends(require_not_demo)])
 def send_outreach_route(message_id: int, body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     msg = repos.outreach_messages.get(int(message_id))
@@ -67,7 +68,7 @@ def send_outreach_route(message_id: int, body: dict[str, Any] | None = None) -> 
     return res
 
 
-@router.post("/sends/run")
+@router.post("/sends/run", dependencies=[Depends(require_not_demo)])
 def sends_run_route(body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     project_id = body.get("project_id")

@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.outreach_generator import (
     OUTREACH_CHANNELS, OUTREACH_STATUSES, PRIORITY_TIER_ORDER, tier_meets_min,
 )
@@ -54,7 +55,7 @@ def _coerce_channel(channel: str | None) -> str:
     return c
 
 
-@router.post("/leads/{lead_id}/outreach/generate")
+@router.post("/leads/{lead_id}/outreach/generate", dependencies=[Depends(require_not_demo)])
 def generate_outreach_route(lead_id: int, body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     if not repos.lead_candidates.get(lead_id):
@@ -67,7 +68,7 @@ def generate_outreach_route(lead_id: int, body: dict[str, Any] | None = None) ->
     )
 
 
-@router.post("/outreach/run")
+@router.post("/outreach/run", dependencies=[Depends(require_not_demo)])
 def run_outreach_route(body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     project_id = body.get("project_id")
@@ -104,7 +105,7 @@ def run_outreach_route(body: dict[str, Any] | None = None) -> dict:
     )
 
 
-@router.post("/projects/{project_id}/outreach/automate")
+@router.post("/projects/{project_id}/outreach/automate", dependencies=[Depends(require_not_demo)])
 def automate_outreach_route(project_id: int, body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     if not repos.projects.get(int(project_id)):
@@ -188,7 +189,7 @@ def list_outreach(
     }
 
 
-@router.post("/outreach/{message_id}/approve")
+@router.post("/outreach/{message_id}/approve", dependencies=[Depends(require_not_demo)])
 def approve_outreach_route(
     message_id: int,
     body: dict[str, Any] | None = None,
@@ -210,7 +211,7 @@ def approve_outreach_route(
     return res
 
 
-@router.post("/outreach/{message_id}/edit")
+@router.post("/outreach/{message_id}/edit", dependencies=[Depends(require_not_demo)])
 def edit_outreach_route(message_id: int, body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     if not repos.outreach_messages.get(message_id):

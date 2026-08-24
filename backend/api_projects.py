@@ -1,10 +1,11 @@
 """Project CRUD endpoints (minimal — list + create for now)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from api_shared import repos
+from auth import require_not_demo
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -19,7 +20,7 @@ def list_projects() -> dict:
     return {"data": repos.projects.find({}, order_by="id DESC")}
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(require_not_demo)])
 def create_project(body: ProjectCreate) -> dict:
     pid = repos.projects.create(body.model_dump(exclude_none=True))
     proj = repos.projects.get(pid)

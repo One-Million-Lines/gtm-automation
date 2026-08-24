@@ -1,44 +1,31 @@
-# Contributing
+# Contributing to GTM Automation
 
-Thanks for your interest in contributing.
+Thanks for contributing.
 
-## Local setup
+## How to contribute
+1. Fork the repository.
+2. Create a feature branch from `main`.
+3. Make focused changes with tests or verification.
+4. Open a pull request with context, screenshots, and migration notes if needed.
 
-Backend:
+## Development setup
+- Backend: create `backend/.venv`, install `pip_requirements.txt`, copy `.env.example`, run `python setup_database.py --seed-demo`.
+- Frontend: run `npm install` in `frontend/` and start with `npm run dev`.
 
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r pip_requirements.txt
-cp .env.example .env
-python setup_database.py
-export PYTHONPATH=$PYTHONPATH:.
-uvicorn main:app --host 127.0.0.1 --port 5214 --reload
-```
+## Coding standards
+- Keep changes surgical and consistent with existing patterns.
+- Prefer typed interfaces and small, composable functions.
+- Avoid unrelated refactors in feature PRs.
 
-Frontend:
+## Testing expectations
+- Run `python -c "import main"` from `backend/` after backend changes.
+- Run `npm run build` from `frontend/` after frontend changes.
+- Add or update targeted tests when the repository already contains coverage for the area you modify.
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
+## Issues and pull requests
+- Use the provided issue templates for bugs and feature requests.
+- Describe user impact, reproduction steps, and expected behavior.
+- PRs should summarize scope, verification, and any follow-up work.
 
-## Making changes
-
-- Keep backend route and service changes documented in the README
-- Use `backend/.env.example` as the source of truth for documented config
-- Run frontend build and lint commands before opening a pull request
-
-## Pull requests
-
-1. Fork the repository
-2. Create a branch for your change
-3. Make your changes
-4. Open a pull request with context about the GTM flow you changed
-
-## Reporting issues
-
-Open a GitHub issue with reproduction steps, the affected pipeline stage, and any relevant logs.
+## Code of conduct
+By participating, you agree to follow the [Code of Conduct](./CODE_OF_CONDUCT.md).

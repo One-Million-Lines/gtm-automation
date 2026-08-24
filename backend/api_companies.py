@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.company_discovery_service import ingest_records
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -43,7 +44,7 @@ def get_company(company_id: int) -> dict:
     return {"company": company, "sources": sources}
 
 
-@router.post("/ingest")
+@router.post("/ingest", dependencies=[Depends(require_not_demo)])
 def ingest_companies(body: dict[str, Any]) -> dict:
     project_id = body.get("project_id")
     icp_id = body.get("icp_id")

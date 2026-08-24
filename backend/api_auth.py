@@ -22,11 +22,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 ALLOW_REGISTRATION = (os.environ.get("ALLOW_REGISTRATION", "true").lower()
                       in ("1", "true", "yes"))
+DEMO_EMAIL = "demo@gtm-demo.io"
 
 
-# ---------------------------------------------------------------------------
-# Schemas
-# ---------------------------------------------------------------------------
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
@@ -49,14 +47,9 @@ class TokenOut(BaseModel):
     user: dict
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
-
 @router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterIn) -> TokenOut:
     if not ALLOW_REGISTRATION:
-        # Allow only the very first user, then disable
         any_user = repos.users.find_one({})
         if any_user is not None:
             raise HTTPException(status_code=403, detail="Registration disabled")
@@ -65,7 +58,6 @@ def register(payload: RegisterIn) -> TokenOut:
     if repos.users.get_by_email(email):
         raise HTTPException(status_code=409, detail="Email already registered")
 
-    # First user becomes admin
     is_first = repos.users.find_one({}) is None
     role = "admin" if is_first else "user"
 
@@ -87,7 +79,10 @@ def register(payload: RegisterIn) -> TokenOut:
 @router.post("/login", response_model=TokenOut)
 def login(payload: LoginIn) -> TokenOut:
     email = payload.email.strip().lower()
-    user = repos.users.get_by_email(email)
+    if email == DEMO_EMAIL:
+        user = repos.users.get_by_email(email)
+    else:
+        user = repos.users.get_by_email(email)
     if not user or not verify_password(payload.password, user["password_hash"]):
         vtlog.warning("auth_login_failed", email=email)
         raise HTTPException(status_code=401, detail="Invalid credentials")

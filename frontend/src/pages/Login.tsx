@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/state/authStore";
 
+const DEMO_EMAIL = "demo@gtm-demo.io";
+const DEMO_PASSWORD = "demo";
+
 export default function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
@@ -15,11 +18,10 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function submitCredentials(nextEmail: string, nextPassword: string) {
     setBusy(true);
     try {
-      await login(email.trim().toLowerCase(), password);
+      await login(nextEmail.trim().toLowerCase(), nextPassword);
       const dest = (loc.state as { from?: string } | null)?.from || "/";
       nav(dest, { replace: true });
     } catch (err) {
@@ -27,6 +29,17 @@ export default function Login() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    await submitCredentials(email, password);
+  }
+
+  async function onTryDemo() {
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    await submitCredentials(DEMO_EMAIL, DEMO_PASSWORD);
   }
 
   return (
@@ -62,6 +75,12 @@ export default function Login() {
             <Button type="submit" className="w-full" disabled={busy}>
               {busy ? "Signing in…" : "Sign in"}
             </Button>
+            <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={onTryDemo}>
+              Try Demo
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Explore with pre-loaded sample data — no signup needed
+            </p>
             <p className="text-center text-sm text-muted-foreground">
               No account?{" "}
               <Link to="/register" className="underline">

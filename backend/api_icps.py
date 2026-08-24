@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.icp_service import ICPService
 
 router = APIRouter(prefix="/icps", tags=["icps"])
@@ -28,7 +29,7 @@ def list_icps(
     return {"data": repos.icps.find_for_project(project_id, status=status)}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(require_not_demo)])
 def create_icp(body: dict[str, Any]) -> dict:
     project_id = body.get("project_id")
     if not project_id:
@@ -47,7 +48,7 @@ def get_icp(icp_id: int) -> dict:
     return _get_or_404(icp_id)
 
 
-@router.patch("/{icp_id}")
+@router.patch("/{icp_id}", dependencies=[Depends(require_not_demo)])
 def update_icp(icp_id: int, body: dict[str, Any]) -> dict:
     _get_or_404(icp_id)
     try:
@@ -57,21 +58,21 @@ def update_icp(icp_id: int, body: dict[str, Any]) -> dict:
     return repos.icps.get(icp_id) or {}
 
 
-@router.post("/{icp_id}/activate")
+@router.post("/{icp_id}/activate", dependencies=[Depends(require_not_demo)])
 def activate_icp(icp_id: int) -> dict:
     _get_or_404(icp_id)
     repos.icps.activate(icp_id)
     return repos.icps.get(icp_id) or {}
 
 
-@router.post("/{icp_id}/archive")
+@router.post("/{icp_id}/archive", dependencies=[Depends(require_not_demo)])
 def archive_icp(icp_id: int) -> dict:
     _get_or_404(icp_id)
     repos.icps.archive(icp_id)
     return repos.icps.get(icp_id) or {}
 
 
-@router.post("/{icp_id}/clone")
+@router.post("/{icp_id}/clone", dependencies=[Depends(require_not_demo)])
 def clone_icp(icp_id: int, body: dict[str, Any] | None = None) -> dict:
     src = _get_or_404(icp_id)
     new_name = (body or {}).get("name") or f"{src['name']} (copy)"

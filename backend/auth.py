@@ -21,10 +21,6 @@ from api_shared import JWT_SECRET, JWT_EXPIRES_HOURS, repos, vtlog
 ALGORITHM = "HS256"
 
 
-# ---------------------------------------------------------------------------
-# Password hashing
-# ---------------------------------------------------------------------------
-
 def hash_password(plain: str) -> str:
     return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
@@ -35,10 +31,6 @@ def verify_password(plain: str, hashed: str) -> bool:
     except Exception:
         return False
 
-
-# ---------------------------------------------------------------------------
-# JWT tokens
-# ---------------------------------------------------------------------------
 
 def create_access_token(*, user_id: int, email: str, role: str = "user",
                         expires_hours: Optional[int] = None) -> str:
@@ -65,15 +57,7 @@ def decode_token(token: str) -> dict:
                             detail="Invalid token")
 
 
-# ---------------------------------------------------------------------------
-# FastAPI Dependencies
-# ---------------------------------------------------------------------------
-
 def get_current_user(authorization: str = Header(default="")) -> dict:
-    """Extract user from `Authorization: Bearer <token>` header.
-
-    Returns the user dict from DB. Raises 401 on any auth failure.
-    """
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="Missing bearer token")
@@ -92,7 +76,6 @@ def get_current_user(authorization: str = Header(default="")) -> dict:
 
 
 def get_current_user_optional(authorization: str = Header(default="")) -> Optional[dict]:
-    """Same as get_current_user but returns None on failure (for public endpoints)."""
     if not authorization:
         return None
     try:
@@ -110,7 +93,6 @@ def require_admin(user: dict = Depends(get_current_user)) -> dict:
 
 def user_has_project_access(user: dict, project_id: int,
                             required_role: str = "viewer") -> bool:
-    """Admin always passes. Otherwise, must have a membership with sufficient role."""
     if user.get("role") == "admin":
         return True
     membership = repos.project_members.get_membership(int(project_id), int(user["id"]))
@@ -121,7 +103,6 @@ def user_has_project_access(user: dict, project_id: int,
 
 
 def require_project_access(project_id: int, *, required_role: str = "viewer"):
-    """Use as: Depends(require_project_access(project_id, required_role='member'))"""
     def _dep(user: dict = Depends(get_current_user)) -> dict:
         if not user_has_project_access(user, project_id, required_role):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
@@ -131,7 +112,6 @@ def require_project_access(project_id: int, *, required_role: str = "viewer"):
 
 
 def public_user_dict(user: dict) -> dict:
-    """Strip sensitive fields before returning over the API."""
     return {
         "id": user["id"],
         "email": user["email"],
@@ -141,3 +121,17 @@ def public_user_dict(user: dict) -> dict:
         "created_at": user.get("created_at"),
         "last_login_at": user.get("last_login_at"),
     }
+
+
+def require_not_demo(user: dict = Depends(get_current_user)) -> dict:
+    """Blocks demo users from mutating data."""
+    if is_demo_user(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo accounts cannot perform this action"
+        )
+    return user
+
+
+def is_demo_user(user: dict) -> bool:
+    return user.get("role") == "demo"

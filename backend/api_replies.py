@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.reply_classifier import REPLY_INTENTS
 from services.reply_service import ingest_reply, run_reply_poll
 
@@ -29,7 +30,7 @@ def _coerce_intent(value: str | None) -> str | None:
     return s
 
 
-@router.post("/replies/ingest")
+@router.post("/replies/ingest", dependencies=[Depends(require_not_demo)])
 def ingest_reply_route(body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     if not isinstance(body, dict):
@@ -42,7 +43,7 @@ def ingest_reply_route(body: dict[str, Any] | None = None) -> dict:
     return res
 
 
-@router.post("/replies/poll")
+@router.post("/replies/poll", dependencies=[Depends(require_not_demo)])
 def poll_replies_route(body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     project_id = body.get("project_id")

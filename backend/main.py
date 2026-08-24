@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
     vtlog.info("api_stopped")
 
 
-app = FastAPI(title="GTM Automation API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="GTM Automation API", version="1.1.0", lifespan=lifespan)
 
 # Middleware order: outer-first. CORS added LAST so it wraps everything.
 app.add_middleware(StructuredLoggingMiddleware)
@@ -89,7 +89,7 @@ app.include_router(api_conversations.router, dependencies=auth_dep)
 
 @app.get("/")
 def root() -> dict:
-    return {"name": "GTM Automation API", "version": "1.0.0"}
+    return {"name": "GTM Automation API", "version": "1.1.0"}
 
 
 if __name__ == "__main__":

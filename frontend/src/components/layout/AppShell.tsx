@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/state/authStore";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { RunPipelineButton } from "./RunPipelineButton";
+import { DemoBanner } from "@/components/DemoBanner";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -91,6 +92,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex-1 flex flex-col">
+        {user?.role === "demo" ? <DemoBanner /> : null}
         <header className="h-14 border-b border-border flex items-center justify-between px-6 gap-4">
           <ProjectSwitcher />
           <div className="flex items-center gap-3">

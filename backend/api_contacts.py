@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.contact_discovery_service import ingest_contact_records
 
 router = APIRouter(prefix="/contacts", tags=["contacts"])
@@ -55,7 +56,7 @@ def get_contact(contact_id: int) -> dict:
     return {"contact": contact, "sources": sources, "leads": leads}
 
 
-@router.post("/ingest")
+@router.post("/ingest", dependencies=[Depends(require_not_demo)])
 def ingest_contacts(body: dict[str, Any]) -> dict:
     project_id = body.get("project_id")
     icp_id = body.get("icp_id")

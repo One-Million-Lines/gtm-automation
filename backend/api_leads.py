@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api_shared import repos
+from auth import require_not_demo
 from services.lead_scorer import PRIORITY_TIERS
 from services.lead_scoring_service import run_scoring_batch, score_lead_for
 
@@ -28,7 +29,7 @@ def _coerce_tier(tier: str | None) -> str | None:
     return t
 
 
-@router.post("/leads/{lead_id}/score")
+@router.post("/leads/{lead_id}/score", dependencies=[Depends(require_not_demo)])
 def score_lead_route(lead_id: int, body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     if not repos.lead_candidates.get(lead_id):
@@ -39,7 +40,7 @@ def score_lead_route(lead_id: int, body: dict[str, Any] | None = None) -> dict:
     )
 
 
-@router.post("/scoring/run")
+@router.post("/scoring/run", dependencies=[Depends(require_not_demo)])
 def run_scoring_route(body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     project_id = body.get("project_id")

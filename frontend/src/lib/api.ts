@@ -1,10 +1,12 @@
 import axios, { AxiosError } from "axios";
+import { toast } from "sonner";
 
 const baseURL =
   (import.meta.env.VITE_API_BASE as string | undefined) ||
   "http://127.0.0.1:5214";
 
 export const AUTH_TOKEN_KEY = "gtm.authToken";
+const DEMO_BLOCK_MESSAGE = "Demo accounts cannot perform this action";
 
 export const api = axios.create({
   baseURL,
@@ -24,8 +26,8 @@ api.interceptors.response.use(
   (r) => r,
   (err: AxiosError<{ detail?: string }>) => {
     const status = err.response?.status;
+    const detail = (err.response?.data as { detail?: string } | undefined)?.detail;
     if (status === 401 && typeof window !== "undefined") {
-      // Clear stale token; ProtectedRoute will redirect to /login
       localStorage.removeItem(AUTH_TOKEN_KEY);
       if (
         !window.location.pathname.startsWith("/login") &&
@@ -34,11 +36,11 @@ api.interceptors.response.use(
         window.location.assign("/login");
       }
     }
+    if (status === 403 && detail === DEMO_BLOCK_MESSAGE) {
+      toast.error("Demo mode: this action is disabled");
+    }
     const e: ApiError = {
-      message:
-        (err.response?.data as { detail?: string })?.detail ||
-        err.message ||
-        "Request failed",
+      message: detail || err.message || "Request failed",
       status,
       detail: err.response?.data,
     };
@@ -46,12 +48,11 @@ api.interceptors.response.use(
   }
 );
 
-// ── Auth types & API ────────────────────────────────────────────────────────
 export type AuthUser = {
   id: number;
   email: string;
   full_name: string | null;
-  role: "admin" | "user";
+  role: "admin" | "user" | "demo";
   is_active: boolean;
   created_at?: string;
   last_login_at?: string | null;
@@ -83,7 +84,6 @@ export const authApi = {
     api.post<{ ok: boolean }>("/auth/change-password", body).then((r) => r.data),
 };
 
-// Typed helpers
 export type Project = { id: number; name: string; created_at?: string };
 export type PipelineRun = {
   id: number;

@@ -4,10 +4,11 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from api_shared import repos
+from auth import require_not_demo
 from services.export_service import (
     ALLOWED_DESTINATIONS, ALLOWED_FORMATS, delivery_summary, redeliver, run_export,
 )
@@ -22,7 +23,7 @@ def _ensure_export(export_id: int) -> dict:
     return exp
 
 
-@router.post("/exports")
+@router.post("/exports", dependencies=[Depends(require_not_demo)])
 def post_export(body: dict[str, Any] | None = None) -> dict:
     body = body or {}
     project_id = body.get("project_id")
@@ -105,7 +106,7 @@ def download_export(export_id: int):
     return FileResponse(path, media_type=media, filename=filename)
 
 
-@router.post("/exports/{export_id}/redeliver")
+@router.post("/exports/{export_id}/redeliver", dependencies=[Depends(require_not_demo)])
 def post_redeliver(export_id: int) -> dict:
     _ensure_export(export_id)
     try:
