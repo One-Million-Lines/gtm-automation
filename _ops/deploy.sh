@@ -31,7 +31,7 @@ deactivate
 
 echo "[deploy] frontend build"
 cd "$ROOT/frontend"
-npm ci
+npm ci --include=dev
 VITE_API_BASE="${VITE_API_BASE:-/api}" npm run build
 
 echo "[deploy] publishing frontend → $WEBROOT"
