@@ -220,7 +220,7 @@ class LLMOutreachGenerator:
     that returns (response_dict, usage_dict). Defaults to None — caller must inject.
     """
     llm: Any = None
-    model: str = "gpt-4o-mini"
+    model: str = "gpt-6-luna"
     temperature: float = 0.3
 
     def generate(

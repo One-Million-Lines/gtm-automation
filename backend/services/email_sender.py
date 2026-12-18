@@ -196,7 +196,7 @@ class LLMRewriteOnSendSender:
     """
     base: EmailSender
     llm: Any = None
-    model: str = "gpt-4o-mini"
+    model: str = "gpt-6-luna"
     name: str = "llm_rewrite"
 
     def send(

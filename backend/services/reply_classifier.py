@@ -99,7 +99,7 @@ class RuleBasedReplyClassifier:
 class LLMReplyClassifier:
     """Real LLM-backed classifier. Degrades to RuleBasedReplyClassifier when llm is None."""
     llm: Any = None
-    model: str = "gpt-4o-mini"
+    model: str = "gpt-6-luna"
     name: str = "llm"
     fallback: ReplyClassifier = field(default_factory=RuleBasedReplyClassifier)
 

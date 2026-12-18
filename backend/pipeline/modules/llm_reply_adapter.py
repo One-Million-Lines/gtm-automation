@@ -17,7 +17,7 @@ from vtutils.vtlogger import getLog
 
 _log = getLog("llm_reply_adapter")
 
-DEFAULT_MODEL = os.environ.get("LLM_REPLY_MODEL", "gpt-4o-mini")
+DEFAULT_MODEL = os.environ.get("LLM_REPLY_MODEL", "gpt-6-luna")
 
 SYSTEM_PROMPT = (
     "You are an expert B2B sales rep. You write concise, friendly, "

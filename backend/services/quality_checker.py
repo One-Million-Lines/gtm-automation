@@ -341,7 +341,7 @@ class LLMQualityChecker:
     pure rule-based when llm is None.
     """
     llm: Any = None
-    model: str = "gpt-4o-mini"
+    model: str = "gpt-6-luna"
     name: str = "llm_augmented"
     base: Optional[RuleBasedQualityChecker] = None
 
